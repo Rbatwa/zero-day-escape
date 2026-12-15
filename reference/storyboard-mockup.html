@@ -1,0 +1,129 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script src="https://aframe.io/releases/1.0.4/aframe.min.js"></script>
+<style>body{margin:0;overflow:hidden;background:#000}
+#ov{position:fixed;inset:0;pointer-events:none;z-index:9999}
+.lb{position:absolute;background:#fff;color:#111;font:600 15px Arial;padding:5px 9px;border-radius:6px;border:2px solid #ffcc00;box-shadow:0 2px 6px rgba(0,0,0,.6);white-space:nowrap}
+.lb b{display:inline-block;background:#ffcc00;color:#000;border-radius:50%;width:20px;height:20px;text-align:center;line-height:20px;margin-right:6px;font-size:13px}
+</style></head><body>
+<a-scene renderer="antialias:true;preserveDrawingBuffer:true" vr-mode-ui="enabled:false" loading-screen="enabled:false" background="color:#05070d">
+<a-assets></a-assets>
+<a-entity id="world"></a-entity>
+<a-entity id="cam" camera="fov:75" look-controls="enabled:false" wasd-controls="enabled:false" position="0 1.7 2.3" rotation="-8 0 0"></a-entity>
+</a-scene>
+<svg id="ov" width="1280" height="720"></svg><div id="lbs"></div>
+<script>
+const S=+(new URLSearchParams(location.search).get('s')||2);
+const W=document.getElementById('world');
+function el(tag,attrs,parent){const e=document.createElement(tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||W).appendChild(e);return e}
+let texN=0;
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;c.id='t'+(texN++);const g=c.getContext('2d');draw(g,w,h);document.querySelector('a-assets').appendChild(c);return '#'+c.id}
+function panel(pos,rot,pw,ph,cw,ch,draw,id){return el('a-plane',{id:id||'',position:pos,rotation:rot||'0 0 0',width:pw,height:ph,material:`src:${tex(cw,ch,draw)};shader:flat;transparent:true`})}
+function rr(g,x,y,w,h,r,fill,stroke,lw){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||4;g.stroke()}}
+function txt(g,t,x,y,size,color,align,weight){g.font=`${weight||'bold'} ${size}px Arial`;g.fillStyle=color;g.textAlign=align||'left';g.fillText(t,x,y)}
+const GLOW='emissive:#00e5ff;emissiveIntensity:0.55';
+// ---------- ROOM ----------
+el('a-plane',{position:'0 0 -0.75',rotation:'-90 0 0',width:6,height:6.5,material:`src:${tex(512,512,(g,w,h)=>{g.fillStyle='#5a3d26';g.fillRect(0,0,w,h);for(let i=0;i<16;i++){g.fillStyle=i%2?'#4e3420':'#5f4129';g.fillRect(0,i*32,w,30)}})};repeat:3 3`});
+el('a-box',{position:'0 1.5 -4',width:6,height:3,depth:0.1,color:'#2b3245'});
+el('a-box',{position:'-3 1.5 -0.75',width:0.1,height:3,depth:6.5,color:'#262c3d'});
+el('a-box',{position:'3 1.5 -0.75',width:0.1,height:3,depth:6.5,color:'#262c3d'});
+el('a-box',{position:'0 3 -0.75',width:6,height:0.1,depth:6.5,color:'#151925'});
+el('a-light',{type:'ambient',color:'#8890b0',intensity:S==4?0.9:0.55});
+el('a-light',{type:'point',color:S==4?'#88ff99':'#ff2a2a',intensity:1.1,distance:9,position:'0 2.8 -1.5'});
+el('a-light',{type:'directional',color:'#ffffff',intensity:0.35,position:'1 3 2'});
+// wall screen (timer + data bar)
+const timeStr=S==3?'03:42':S==4?'01:58':'05:00', dataPct=S==3?20:S==4?20:0;
+panel('0 2.15 -3.94','0 0 0',1.9,0.85,760,340,(g,w,h)=>{rr(g,4,4,w-8,h-8,18,'#0b0f1a','#ff3b3b',6);txt(g,'TIME LEFT',40,70,34,'#ff6b6b');txt(g,timeStr,40,170,110,'#ffffff');txt(g,'DATA STOLEN',420,70,34,'#ff6b6b');rr(g,420,100,300,50,10,'#222',null);rr(g,420,100,300*dataPct/100||1,50,10,'#ff3b3b',null);txt(g,dataPct+'%',570,140,34,'#fff','center');txt(g,'CODE: '+(S==4?'3 7 1 9 4':S==3?'3 _ _ _ _':'_ _ _ _ _'),420,230,40,'#7CFC9A');txt(g,'🔒 Hacker is watching...',40,300,30,'#ffb3b3','left','normal')},'wallscreen');
+// ---------- KENNEY FURNITURE KIT MODELS (CC0) ----------
+window.MODELS_TOTAL=0;window.MODELS_DONE=0;
+AFRAME.registerComponent('kfix',{schema:{tint:{default:''},glow:{default:false}},init(){window.MODELS_TOTAL++;this.el.addEventListener('model-loaded',()=>{const T=AFRAME.THREE,o=this.el.getObject3D('mesh'),sc=this.el.object3D.scale;const b=new T.Box3().setFromObject(o),c=b.getCenter(new T.Vector3());
+ // recenter horizontally (world offset / scale, ignoring rotation since we recenter before parent rotation matters little for symmetric use)
+ const inv=new T.Matrix4().getInverse(this.el.object3D.matrixWorld);const lc=c.clone().applyMatrix4(inv);o.position.x-=lc.x;o.position.z-=lc.z;
+ o.traverse(n=>{if(!n.isMesh)return;n.material=n.material.clone();const col=n.material.color;
+  if(this.data.tint&&col.r>0.7&&col.g<0.6&&col.b<0.35)col.set(this.data.tint);
+  if(this.data.glow&&n.material.emissive){n.material.emissive.set('#00e5ff');n.material.emissiveIntensity=0.45}});
+ window.MODELS_DONE++;})}});
+function km(name,pos,rot,opts){return el('a-entity',Object.assign({'gltf-model':'../assets/models/'+name+'.glb',position:pos,rotation:rot||'0 0 0',scale:'2 2 2',kfix:''},opts||{}))}
+// desk, chair, laptop, monitor, keyboard, sticky note
+km('desk','-1.8 0 -3.5','0 0 0',{kfix:'tint:#6b4a2e'});
+km('chair_desk','-0.95 0 -2.8','0 90 0',{kfix:'tint:#333a4a'});
+km('laptop','-2.2 0.77 -3.45','0 0 0',{id:'laptop',kfix:'glow:true'});
+km('computer_screen','-1.45 0.77 -3.72','0 0 0',{id:'monitor',kfix:'glow:true'});
+km('computer_keyboard','-1.45 0.77 -3.4','0 0 0');
+panel('-1.18 1.27 -3.6','0 0 8',0.13,0.13,128,128,(g,w,h)=>{g.fillStyle='#ffe94d';g.fillRect(0,0,w,h);txt(g,'pass:',10,45,24,'#333');txt(g,'1234',10,90,34,'#d00')},'sticky');
+km('trashcan','-0.75 0 -3.6','0 0 0',{kfix:'tint:#555c6b'});
+// bookcase with USB stick
+km('bookcase_open','-2.72 0 -1.6','0 90 0',{kfix:'tint:#7a5536'});
+km('books','-2.72 0.92 -1.85','0 90 0');
+el('a-box',{id:'usb',position:'-2.66 0.935 -1.45',width:0.05,height:0.03,depth:0.12,material:'color:#e53935;'+GLOW});
+// router on bedside cabinet
+km('cabinet_bed','2.55 0 -3.6','0 0 0',{kfix:'tint:#5a4030'});
+el('a-box',{id:'router',position:'2.55 0.51 -3.6',width:0.36,height:0.07,depth:0.22,material:'color:#ddd;'+GLOW});
+[-0.13,0.13].forEach(x=>el('a-cylinder',{position:`${2.55+x} 0.66 -3.68`,radius:0.012,height:0.26,color:'#333'}));
+panel('2.5 0.98 -3.5','0 -20 0',0.42,0.16,256,96,(g,w,h)=>{rr(g,2,2,w-4,h-4,12,'#fff3cd','#e0a800',4);txt(g,'⟳ Update available',128,58,26,'#333','center')});
+// door with keypad
+const doorOpen=S==4;
+km(doorOpen?'doorway_open':'doorway','1.0 0 -3.9','0 0 0',{id:'door',kfix:'tint:#5b3a22'});
+if(doorOpen) el('a-plane',{position:'1.0 1.0 -3.94',width:0.8,height:1.9,material:'color:#e8fff0;shader:flat'});
+panel('1.75 1.15 -3.93','0 0 0',0.26,0.36,160,220,(g,w,h)=>{rr(g,2,2,w-4,h-4,10,'#222','#888',3);rr(g,14,14,w-28,40,6,doorOpen?'#1b5e20':'#000');txt(g,doorOpen?'OPEN':'_ _ _ _ _',80,44,doorOpen?26:24,doorOpen?'#7CFC9A':'#ff5252','center');for(let r=0;r<3;r++)for(let c=0;c<3;c++)rr(g,20+c*42,70+r*46,34,36,6,'#555')},'keypad');
+// bed with phone, rug, plant
+km('bed_single','2.35 0 -1.3','0 180 0',{kfix:'tint:#3d4f7a'});
+el('a-box',{id:'phone',position:'2.15 0.5 -0.75',width:0.09,height:0.012,depth:0.17,material:'color:#111;'+GLOW});
+km('rug_rectangle','0 0.005 -1.2','0 90 0',{kfix:'tint:#5a2a3a'});
+km('potted_plant','-2.6 0 -0.5','0 0 0');
+// ---------- SCENE SPECIFIC ----------
+const cam=document.getElementById('cam');
+let labels=[];
+if(S==1){
+ el('a-plane',{position:'0 1.7 0.9',width:3,height:2,material:'color:#000;opacity:0.55;transparent:true;shader:flat'});
+ panel('0 1.62 1.05','-8 0 0',1.75,1.2,1050,720,(g,w,h)=>{rr(g,6,6,w-12,h-12,30,'rgba(8,12,24,0.95)','#00e5ff',8);
+  txt(g,'ZERO-DAY ESCAPE',w/2,95,78,'#00e5ff','center');
+  txt(g,'A hacker has locked you in your room!',w/2,165,36,'#fff','center','normal');
+  txt(g,'Fix your security mistakes before your data is stolen.',w/2,210,32,'#ffb3b3','center','normal');
+  txt(g,'HOW TO PLAY',70,290,36,'#ffcc00');
+  ['🖱  Drag the mouse to look around','⌨  Use W A S D or arrow keys to walk','👆  Click glowing objects to use them','⏱  Solve 5 puzzles in 5 minutes to unlock the door','💡  Stuck? Press the Hint button'].forEach((t,i)=>txt(g,t,90,345+i*52,32,'#fff','left','normal'));
+  rr(g,330,610,390,80,20,'#00c853','#fff',4);txt(g,'▶  START',w/2,665,44,'#fff','center');
+  rr(g,w-230,620,180,60,14,'#333','#888',3);txt(g,'🔇 Mute',w-140,661,28,'#fff','center');
+  rr(g,40,620,240,60,14,'#333','#888',3);txt(g,'Easy mode',160,661,28,'#fff','center')},'welcome');
+ labels=[[[0,2.21,1.14],'Game title',[470,60]],[[0.86,1.86,1.12],'Short story: why you are here',[880,130]],[[-0.86,1.52,1.08],'Controls: how to look, move and click',[40,250]],[[0,1.065,1.12],'Start button',[560,655]],[[0.62,1.065,1.12],'Mute button',[960,620]],[[-0.62,1.065,1.12],'Easy mode (no timer)',[70,620]]];
+}
+if(S==2){
+ labels=[[[0,2.2,-3.9],'Wall screen: timer, data stolen bar, door code',[520,40]],[[-2.2,0.95,-3.5],'Laptop → phishing email puzzle',[40,470]],[[-1.18,1.27,-3.6],'Sticky note on monitor → password puzzle',[40,150]],[[-2.66,0.935,-1.45],'USB stick on shelf → USB puzzle',[30,330]],[[2.55,0.55,-3.6],'Router → software update puzzle',[960,250]],[[2.15,0.5,-0.75],'Phone on bed → 2FA puzzle',[950,560]],[[1.0,1.5,-3.86],'Locked exit door',[790,170]],[[1.75,1.15,-3.92],'5-digit keypad',[1010,380]],[[-2.2,0.8,-3.3],'Glowing = can be clicked',[330,630]]];
+}
+if(S==3){
+ cam.setAttribute('position','-2.1 1.38 -1.95');cam.setAttribute('rotation','-12 0 0');
+ panel('-2.15 1.33 -3.05','-5 0 0',1.05,0.72,1050,720,(g,w,h)=>{rr(g,6,6,w-12,h-12,24,'#ffffff','#1a73e8',8);g.fillStyle='#1a73e8';g.fillRect(6,6,w-12,70);txt(g,'📧 Inbox — Which email is FAKE?',30,55,36,'#fff');
+  rr(g,30,100,w-60,250,14,'#fff5f5','#e53935',4);txt(g,'A',55,150,40,'#e53935');txt(g,'From: security@paypa1-support.co',110,145,30,'#c62828');txt(g,'⚠ URGENT! Your account will be locked in 1 hour!',110,195,28,'#111','left','normal');txt(g,'Click here: http://bit.ly/fix-acc0unt',110,240,28,'#1565c0','left','normal');
+  rr(g,100,270,330,60,12,'#e53935');txt(g,'🚩 Report as fake',265,310,28,'#fff','center');rr(g,460,270,250,60,12,'#9e9e9e');txt(g,'Open link',585,310,28,'#fff','center');
+  rr(g,30,380,w-60,250,14,'#f5fff7','#43a047',4);txt(g,'B',55,430,40,'#43a047');txt(g,'From: teacher@daralfikr.edu.sa',110,425,30,'#2e7d32');txt(g,'Reminder: VR project plan due Thursday.',110,475,28,'#111','left','normal');txt(g,'No links. No attachments.',110,520,28,'#555','left','normal');
+  rr(g,100,550,330,60,12,'#e53935');txt(g,'🚩 Report as fake',265,590,28,'#fff','center');rr(g,460,550,250,60,12,'#43a047');txt(g,'✓ Looks safe',585,590,28,'#fff','center');
+  txt(g,'Tip: check the sender, the urgency and the link',w/2,685,26,'#666','center','normal')},'email');
+ panel('-1.45 0.98 -2.9','-20 -15 0',0.28,0.11,280,110,(g,w,h)=>{rr(g,4,4,w-8,h-8,18,'#ffcc00','#fff',4);txt(g,'Need a hint?',w/2,68,36,'#000','center')},'hint');
+ panel('-2.98 1.4 -3.0','0 10 0',0.36,0.2,360,200,(g,w,h)=>{rr(g,4,4,w-8,h-8,14,'#0b0f1a','#ff3b3b',4);txt(g,'⏱ 03:42',20,70,48,'#fff');txt(g,'Data stolen 20%',20,130,32,'#ff6b6b');rr(g,20,150,320,26,8,'#333');rr(g,20,150,64,26,8,'#ff3b3b')},'hud');
+ // cursor
+ el('a-ring',{position:'-2.4 1.39 -2.98','radius-inner':0.012,'radius-outer':0.02,material:'color:#fff;shader:flat'});
+ labels=[[[-2.15,1.64,-3.05],'Puzzle pop-up above the laptop',[470,30]],[[-2.62,1.4,-3.05],'Email A: fake sender, urgent, strange link',[30,130]],[[-2.62,1.12,-3.05],'Email B: real email from teacher',[30,560]],[[-2.4,1.39,-2.98],'Player clicks "Report as fake"',[60,640]],[[-1.45,0.925,-2.88],'Hint button',[1000,610]],[[-2.98,1.45,-3.0],'Timer and data bar always visible',[30,40]]];
+}
+if(S==4){
+ cam.setAttribute('position','0 1.65 1.6');cam.setAttribute('rotation','-4 0 0');
+ panel('0 1.62 0.2','0 0 0',1.9,1.25,1140,750,(g,w,h)=>{rr(g,6,6,w-12,h-12,30,'rgba(6,24,14,0.95)','#00e676',8);
+  txt(g,'🎉 YOU ESCAPED!',w/2,95,72,'#00e676','center');
+  txt(g,'Puzzles solved: 5 / 5     Time left: 01:58     Data stolen: 20%',w/2,160,32,'#fff','center','normal');
+  rr(g,w/2-170,185,340,60,14,'#ffcc00');txt(g,'Security score: 85 / 100',w/2,226,30,'#000','center');
+  txt(g,'WHAT YOU LEARNED',60,300,34,'#ffcc00');
+  ['✓ Check the sender before clicking any link','✓ Use long passwords — never write them on notes','✓ Never plug in a USB stick you don\'t know','✓ Install updates as soon as they appear','✓ Turn on two-factor authentication (2FA)'].forEach((t,i)=>txt(g,t,80,352+i*50,31,'#e8ffe8','left','normal'));
+  rr(g,w/2-330,640,300,72,18,'#00c853','#fff',4);txt(g,'⟳ Play again',w/2-180,688,34,'#fff','center');
+  rr(g,w/2+30,640,300,72,18,'#1a73e8','#fff',4);txt(g,'📋 Safety tips',w/2+180,688,34,'#fff','center')},'win');
+ panel('-1.42 1.62 0.35','0 22 0',0.56,0.4,420,300,(g,w,h)=>{rr(g,4,4,w-8,h-8,18,'#fff','#43a047',6);txt(g,'✓ Correct!',w/2,60,42,'#2e7d32','center');['The sender address was','fake (paypa1) and the','message was urgent.','Code digit unlocked: 3'].forEach((t,i)=>txt(g,t,w/2,115+i*44,28,i==3?'#1a73e8':'#222','center',i==3?'bold':'normal'))},'fb');
+ labels=[[[0,2.1,0.22],'Win screen with score',[520,20]],[[-0.6,1.48,0.22],'Summary of the 5 safety lessons',[40,200]],[[-0.3,1.06,0.22],'Play again',[300,660]],[[0.3,1.06,0.22],'Extra safety tips',[820,660]],[[-1.42,1.78,0.35],'Feedback after each puzzle',[20,50]]];
+}
+// ---------- LABEL OVERLAY ----------
+function drawLabels(){
+ const sc=document.querySelector('a-scene'),c=sc.camera,THREE=AFRAME.THREE,svg=document.getElementById('ov'),L=document.getElementById('lbs');
+ c.updateMatrixWorld();
+ labels.forEach(([p,t,[lx,ly]],i)=>{const v=new THREE.Vector3(...p).project(c);const sx=(v.x+1)/2*1280,sy=(1-v.y)/2*720;
+  const d=document.createElement('div');d.className='lb';d.innerHTML=`<b>${i+1}</b>${t}`;d.style.left=lx+'px';d.style.top=ly+'px';L.appendChild(d);
+  const r=d.getBoundingClientRect();const ax=Math.min(Math.max(sx,r.left),r.right),ay=Math.min(Math.max(sy,r.top),r.bottom);
+  svg.insertAdjacentHTML('beforeend',`<line x1="${ax}" y1="${ay}" x2="${sx}" y2="${sy}" stroke="#ffcc00" stroke-width="3"/><circle cx="${sx}" cy="${sy}" r="7" fill="#ffcc00" stroke="#000" stroke-width="2"/>`)});
+ window.READY=true;}
+document.querySelector('a-scene').addEventListener('loaded',()=>{const t=setInterval(()=>{if(window.MODELS_DONE>=window.MODELS_TOTAL){clearInterval(t);setTimeout(drawLabels,800)}},200)});
+</script></body></html>

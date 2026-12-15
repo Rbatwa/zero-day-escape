@@ -1,0 +1,18 @@
+# The original starter-pack download. Everything inside it is already
+# unzipped in this folder, so we don't need a second 12 MB copy in git.
+*.zip
+
+# Files Windows and OneDrive create on their own
+Thumbs.db
+desktop.ini
+~$*
+
+# Mac files (in case the project is opened on a Mac)
+.DS_Store
+
+# Tools (only appear if we ever use npm / npx)
+node_modules/
+
+# Personal editor and Claude Code settings
+.vscode/
+.claude/settings.local.json
