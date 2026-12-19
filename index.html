@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zero-Day Escape</title>
+
+  <!-- A-Frame 1.8.0: the library that turns HTML tags into a 3D/VR scene -->
+  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+
+  <!-- Our own components (model-fix, glow, stay-in-room).
+       They must load before the scene, so they go here in the <head>. -->
+  <script src="js/room.js"></script>
+</head>
+
+<body>
+  <!--
+    The scene holds everything in the 3D world.
+    renderer: smooth edges, realistic colours and a filmic look.
+    shadow:   turns on shadows ("pcf" = shadows with slightly soft edges).
+  -->
+  <a-scene
+    renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.2"
+    shadow="type: pcf"
+    background="color: #05070d">
+
+    <!-- ============================================================
+         ASSETS: files to load before the scene starts.
+         Each model gets an id, so we can use it below as "#id".
+         ============================================================ -->
+    <a-assets timeout="10000">
+      <!-- AI-generated models (Higgsfield / Tripo) -->
+      <a-asset-item id="deskModel"       src="assets/models/desk.glb"></a-asset-item>
+      <a-asset-item id="chairModel"      src="assets/models/chair.glb"></a-asset-item>
+      <a-asset-item id="laptopModel"     src="assets/models/laptop.glb"></a-asset-item>
+      <a-asset-item id="monitorModel"    src="assets/models/monitor.glb"></a-asset-item>
+      <a-asset-item id="bookshelfModel"  src="assets/models/bookshelf.glb"></a-asset-item>
+      <a-asset-item id="usbModel"        src="assets/models/usb.glb"></a-asset-item>
+      <a-asset-item id="nightstandModel" src="assets/models/nightstand.glb"></a-asset-item>
+      <a-asset-item id="routerModel"     src="assets/models/router.glb"></a-asset-item>
+      <a-asset-item id="doorModel"       src="assets/models/door.glb"></a-asset-item>
+      <a-asset-item id="bedModel"        src="assets/models/bed.glb"></a-asset-item>
+      <a-asset-item id="phoneModel"      src="assets/models/phone.glb"></a-asset-item>
+      <!-- Kenney Furniture Kit models (CC0) -->
+      <a-asset-item id="rugModel"        src="assets/models/rug_rectangle.glb"></a-asset-item>
+      <a-asset-item id="keyboardModel"   src="assets/models/kenney/computer_keyboard.glb"></a-asset-item>
+      <a-asset-item id="binModel"        src="assets/models/kenney/trashcan.glb"></a-asset-item>
+      <a-asset-item id="plantModel"      src="assets/models/kenney/potted_plant.glb"></a-asset-item>
+    </a-assets>
+
+
+    <!-- ============================================================
+         LIGHTS: dark room, red "hacked" light, cyan glow at the desk.
+         ============================================================ -->
+    <!-- Dim light everywhere, so nothing is completely black -->
+    <a-entity light="type: ambient; color: #8890b0; intensity: 0.8"></a-entity>
+
+    <!-- Red warning light near the ceiling. It casts shadows and pulses
+         SLOWLY (2.5 s brighter, 2.5 s dimmer): no fast flashing.
+         In a later milestone it turns green when the player wins. -->
+    <a-entity id="alarmLight"
+      position="0 2.8 -1.5"
+      light="type: point; color: #ff3030; intensity: 8; distance: 10; decay: 1.5;
+             castShadow: true; shadowMapWidth: 1024; shadowMapHeight: 1024;
+             shadowCameraNear: 0.1; shadowCameraFar: 10; shadowBias: -0.002"
+      animation="property: light.intensity; from: 8; to: 5; dur: 2500;
+                 dir: alternate; loop: true; easing: easeInOutSine"></a-entity>
+
+    <!-- Small cyan light at the desk, like the glow of the screens -->
+    <a-entity position="-1.8 1.6 -2.9"
+      light="type: point; color: #6fd8ff; intensity: 4; distance: 4; decay: 1.5"></a-entity>
+
+    <!-- Soft light from the front, so the player can see the furniture -->
+    <a-entity position="1 3 2"
+      light="type: directional; color: #ffffff; intensity: 0.35"></a-entity>
+
+
+    <!-- ============================================================
+         ROOM: floor, 4 walls and a ceiling.
+         The room goes from x = -3 to 3 (6 m wide), z = -4 to 2.5
+         (6.5 m deep) and y = 0 to 3 (3 m high).
+         ============================================================ -->
+    <!-- Floor: the wooden planks are drawn by js/ui.js -->
+    <a-plane id="floor" position="0 0 -0.75" rotation="-90 0 0" width="6" height="6.5"
+      shadow="receive: true"></a-plane>
+
+    <a-box id="backWall"  position="0 1.5 -4"     width="6"   height="3" depth="0.1" color="#2b3245" shadow="receive: true"></a-box>
+    <a-box id="frontWall" position="0 1.5 2.5"    width="6"   height="3" depth="0.1" color="#2b3245" shadow="receive: true"></a-box>
+    <a-box id="leftWall"  position="-3 1.5 -0.75" width="0.1" height="3" depth="6.5" color="#262c3d" shadow="receive: true"></a-box>
+    <a-box id="rightWall" position="3 1.5 -0.75"  width="0.1" height="3" depth="6.5" color="#262c3d" shadow="receive: true"></a-box>
+    <a-box id="ceiling"   position="0 3 -0.75"    width="6"   height="0.1" depth="6.5" color="#151925"></a-box>
+
+
+    <!-- ============================================================
+         BACK WALL: wall screen, exit door and keypad.
+         The pictures on the screen and keypad are drawn by js/ui.js.
+         ============================================================ -->
+    <!-- Wall screen: TIME LEFT, DATA STOLEN bar and the door code (static for now) -->
+    <a-plane id="wallScreen" position="-0.15 2.15 -3.94" width="1.6" height="0.72"></a-plane>
+
+    <!-- Exit door (with its frame). It is turned 90° so it faces into the room. -->
+    <a-entity id="door" gltf-model="#doorModel" model-fix
+      position="1.0 0 -3.8" rotation="0 -90 0" scale="2.05 2.05 2.05"></a-entity>
+
+    <!-- 5-digit keypad next to the door -->
+    <a-plane id="keypad" position="1.75 1.15 -3.93" width="0.3" height="0.42"></a-plane>
+
+
+    <!-- ============================================================
+         DESK AREA (back-left): desk, chair, laptop, monitor, sticky
+         note, keyboard and bin.
+         Every AI model faces +X, so rotation "0 -90 0" turns it to
+         face the room. Positions come from the table in CLAUDE.md.
+         class="clickable" marks objects the player will click later.
+         ============================================================ -->
+    <a-entity id="desk" gltf-model="#deskModel" model-fix
+      position="-1.8 0 -3.45" rotation="0 -90 0" scale="1.08 1.08 1.08"></a-entity>
+
+    <a-entity id="chair" gltf-model="#chairModel" model-fix
+      position="-1.5 0 -2.7" rotation="0 90 0" scale="1.05 1.05 1.05"></a-entity>
+
+    <!-- PUZZLE 1: laptop (phishing email) -->
+    <a-entity id="laptop" class="clickable" gltf-model="#laptopModel" model-fix glow
+      position="-2.2 0.75 -3.45" rotation="0 -90 0" scale="0.36 0.36 0.36"></a-entity>
+
+    <!-- PUZZLE 2: monitor with a sticky note (password) -->
+    <a-entity id="monitor" class="clickable" gltf-model="#monitorModel" model-fix glow
+      position="-1.45 0.75 -3.72" rotation="0 -90 0" scale="0.6 0.6 0.6"></a-entity>
+    <a-plane id="stickyNote" class="clickable"
+      position="-1.2 1.08 -3.6" rotation="0 0 8" width="0.11" height="0.11"></a-plane>
+
+    <a-entity id="keyboard" gltf-model="#keyboardModel" model-fix
+      position="-1.5 0.75 -3.35" scale="1.3 1.3 1.3"></a-entity>
+
+    <a-entity id="bin" gltf-model="#binModel" model-fix
+      position="-0.9 0 -3.65" scale="1.2 1.2 1.2"></a-entity>
+
+
+    <!-- ============================================================
+         BOOKCASE (left wall) with the USB stick on a shelf.
+         ============================================================ -->
+    <a-entity id="bookshelf" gltf-model="#bookshelfModel" model-fix
+      position="-2.72 0 -1.6" rotation="0 0 0" scale="1.8 1.8 1.8"></a-entity>
+
+    <!-- PUZZLE 3: suspicious USB stick, lying on the shelf at 1.08 m.
+         It is a little bigger than a real one (14 cm) so players can spot it,
+         and turned sideways (like the bookshelf) so its long side faces the room. -->
+    <a-entity id="usb" class="clickable" gltf-model="#usbModel" model-fix glow
+      position="-2.62 1.085 -1.55" rotation="0 0 0" scale="0.14 0.14 0.14"></a-entity>
+
+
+    <!-- ============================================================
+         BEDSIDE (back-right corner): nightstand, Wi-Fi router and
+         the "Update available" bubble.
+         ============================================================ -->
+    <a-entity id="nightstand" gltf-model="#nightstandModel" model-fix
+      position="2.6 0 -3.5" rotation="0 -90 0" scale="0.75 0.75 0.75"></a-entity>
+
+    <!-- PUZZLE 4: router (software update) -->
+    <a-entity id="router" class="clickable" gltf-model="#routerModel" model-fix glow
+      position="2.6 0.55 -3.5" rotation="0 -90 0" scale="0.26 0.26 0.26"></a-entity>
+    <a-plane id="updateBubble"
+      position="2.45 1.05 -3.4" rotation="0 -20 0" width="0.42" height="0.16"></a-plane>
+
+
+    <!-- ============================================================
+         BED (right wall) with the phone on it.
+         ============================================================ -->
+    <a-entity id="bed" gltf-model="#bedModel" model-fix
+      position="2.2 0 -1.3" rotation="0 -90 0" scale="2 2 2"></a-entity>
+
+    <!-- PUZZLE 5: phone (two-factor authentication) -->
+    <a-entity id="phone" class="clickable" gltf-model="#phoneModel" model-fix glow
+      position="2.0 0.56 -0.75" rotation="0 -60 0" scale="0.16 0.16 0.16"></a-entity>
+
+
+    <!-- ============================================================
+         RUG and PLANT
+         ============================================================ -->
+    <!-- recolor changes the Kenney rug's red parts to a darker red -->
+    <a-entity id="rug" gltf-model="#rugModel" model-fix="recolor: #5a1a24"
+      position="0 0.005 -1.2" rotation="0 90 0" scale="2 2 2"></a-entity>
+
+    <a-entity id="plant" gltf-model="#plantModel" model-fix
+      position="-2.55 0 1.0" scale="2 2 2"></a-entity>
+
+
+    <!-- ============================================================
+         PLAYER: the camera is the player's eyes, 1.6 m above the floor.
+         look-controls: click and drag the mouse to look around.
+         wasd-controls: W A S D or the arrow keys to walk
+                        (fly: false = you can't walk up into the air).
+         stay-in-room:  stops the player walking through the walls.
+         ============================================================ -->
+    <a-entity id="player" camera
+      position="0 1.6 1.8"
+      look-controls="pointerLockEnabled: false"
+      wasd-controls="acceleration: 30; fly: false"
+      stay-in-room></a-entity>
+
+  </a-scene>
+
+  <!-- Draws the pictures on the wall screen, keypad, sticky note,
+       "Update available" bubble and floor. -->
+  <script src="js/ui.js"></script>
+</body>
+</html>
