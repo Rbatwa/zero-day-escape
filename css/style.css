@@ -1,0 +1,88 @@
+/* =====================================================================
+   style.css — styles for the HUD: the slim bar along the top edge of
+   the browser window with the timer, data bar and code.
+   ===================================================================== */
+
+/* The HUD bar. "position: fixed" keeps it at the top even when the 3D
+   scene moves. "left: 50%" + "translateX(-50%)" centres it.
+   It is hidden (display: none) until START is clicked. */
+#hud {
+  display: none;
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;                       /* in front of the 3D scene */
+  padding: 6px 14px;
+  white-space: nowrap;               /* keep everything on one line */
+  background: rgba(11, 15, 26, 0.88);
+  border: 3px solid #ff3b3b;
+  border-radius: 12px;
+  color: #ffffff;
+  font: bold 20px Arial, sans-serif;
+}
+
+/* The parts of the bar, with space between them. */
+.hud-item {
+  margin-right: 18px;
+  vertical-align: middle;
+}
+
+#hudTime {
+  font-size: 26px;
+}
+
+#hudCode {
+  color: #7cfc9a;
+  letter-spacing: 2px;
+}
+
+/* The data bar: a grey track with a red part that grows (its width is set in ui.js). */
+.hud-bar {
+  display: inline-block;
+  vertical-align: middle;
+  width: 90px;
+  height: 14px;
+  background: #262a36;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+#hudBar {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: #ff3b3b;
+}
+
+#hudMute {
+  font: bold 16px Arial, sans-serif;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 2px solid #8a8f99;
+  background: #3a4050;
+  color: #ffffff;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+/* Short messages (hacker messages, "Already fixed!") just under the HUD. */
+#hudMessage {
+  display: none;
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 6px 14px;
+  background: rgba(11, 15, 26, 0.88);
+  border-radius: 10px;
+  color: #ffb3b3;
+  font: bold 20px Arial, sans-serif;
+}
+
+/* A-Frame adds this class to the 3D canvas when the mouse is over
+   something clickable: show the "hand" pointer, like on a web link. */
+.a-canvas.a-mouse-cursor-hover {
+  cursor: pointer;
+}

@@ -11,18 +11,42 @@
   <!-- Our own components (model-fix, glow, stay-in-room).
        They must load before the scene, so they go here in the <head>. -->
   <script src="js/room.js"></script>
+
+  <!-- Styles for the HUD (the timer bar at the top of the window) -->
+  <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body>
+  <!-- HUD: a slim bar along the top edge that always shows the timer,
+       data bar and code. Hidden until START is clicked.
+       js/ui.js fills in the values. -->
+  <div id="hud">
+    <span class="hud-item">⏱ <span id="hudTime">05:00</span></span>
+    <span class="hud-item">Data stolen
+      <span class="hud-bar"><span id="hudBar"></span></span>
+      <span id="hudData">0%</span>
+    </span>
+    <span class="hud-item">Code <span id="hudCode">_ _ _ _ _</span></span>
+    <button id="hudMute">🔊 Sound: ON</button>
+  </div>
+  <!-- Short messages (hacker messages, "Already fixed!") appear under the HUD -->
+  <div id="hudMessage"></div>
+
   <!--
     The scene holds everything in the 3D world.
     renderer: smooth edges, realistic colours and a filmic look.
     shadow:   turns on shadows ("pcf" = shadows with slightly soft edges).
+    cursor:   lets the player click things with the mouse.
+    raycaster: which things can be clicked. At the start only the
+               pop-up (".ui"); during the game the glowing objects
+               (".clickable"). js/ui.js switches between the two.
   -->
   <a-scene
     renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.2"
     shadow="type: pcf"
-    background="color: #05070d">
+    background="color: #05070d"
+    cursor="rayOrigin: mouse"
+    raycaster="objects: .ui">
 
     <!-- ============================================================
          ASSETS: files to load before the scene starts.
@@ -57,11 +81,14 @@
 
     <!-- Red warning light near the ceiling. It casts shadows and pulses
          SLOWLY (2.5 s brighter, 2.5 s dimmer): no fast flashing.
-         In a later milestone it turns green when the player wins. -->
+         It turns green when the player wins (see winGame in js/game.js).
+         shadowMapWidth/Height 512: a small shadow picture = softer shadows
+         and a faster game on school laptops. -->
+
     <a-entity id="alarmLight"
       position="0 2.8 -1.5"
       light="type: point; color: #ff3030; intensity: 8; distance: 10; decay: 1.5;
-             castShadow: true; shadowMapWidth: 1024; shadowMapHeight: 1024;
+             castShadow: true; shadowMapWidth: 512; shadowMapHeight: 512;
              shadowCameraNear: 0.1; shadowCameraFar: 10; shadowBias: -0.002"
       animation="property: light.intensity; from: 8; to: 5; dur: 2500;
                  dir: alternate; loop: true; easing: easeInOutSine"></a-entity>
@@ -95,15 +122,24 @@
          BACK WALL: wall screen, exit door and keypad.
          The pictures on the screen and keypad are drawn by js/ui.js.
          ============================================================ -->
-    <!-- Wall screen: TIME LEFT, DATA STOLEN bar and the door code (static for now) -->
+    <!-- Wall screen: TIME LEFT, DATA STOLEN bar and the door code -->
     <a-plane id="wallScreen" position="-0.15 2.15 -3.94" width="1.6" height="0.72"></a-plane>
 
-    <!-- Exit door (with its frame). It is turned 90° so it faces into the room. -->
-    <a-entity id="door" gltf-model="#doorModel" model-fix
-      position="1.0 0 -3.8" rotation="0 -90 0" scale="2.05 2.05 2.05"></a-entity>
+    <!-- Bright exit behind the door, hidden until the player wins -->
+    <a-plane id="exitLight" position="1.0 1.0 -3.94" width="0.86" height="1.98"
+      material="shader: flat; color: #d8ffe4" visible="false"></a-plane>
 
-    <!-- 5-digit keypad next to the door -->
-    <a-plane id="keypad" position="1.75 1.15 -3.93" width="0.3" height="0.42"></a-plane>
+    <!-- Exit door (with its frame), turned 90° so it faces into the room.
+         It sits inside "doorPivot", an invisible entity placed at the door's
+         hinge (its left edge). On a win, game.js turns doorPivot, so the
+         door swings open around the hinge like a real door. -->
+    <a-entity id="doorPivot" position="0.49 0 -3.8">
+      <a-entity id="door" class="clickable" gltf-model="#doorModel" model-fix
+        position="0.51 0 0" rotation="0 -90 0" scale="2.05 2.05 2.05"></a-entity>
+    </a-entity>
+
+    <!-- 5-digit keypad next to the door: click it to type the code -->
+    <a-plane id="keypad" class="clickable" position="1.75 1.15 -3.93" width="0.3" height="0.42"></a-plane>
 
 
     <!-- ============================================================
@@ -147,6 +183,11 @@
          and turned sideways (like the bookshelf) so its long side faces the room. -->
     <a-entity id="usb" class="clickable" gltf-model="#usbModel" model-fix glow
       position="-2.62 1.085 -1.55" rotation="0 0 0" scale="0.14 0.14 0.14"></a-entity>
+    <!-- An invisible box around the USB stick (opacity 0), so this tiny
+         object is easier to click. Clicking it counts as clicking the USB. -->
+    <a-box id="usbHitbox" class="clickable" position="-2.6 1.12 -1.55"
+      width="0.2" height="0.14" depth="0.3"
+      material="opacity: 0; transparent: true; depthWrite: false"></a-box>
 
 
     <!-- ============================================================
@@ -191,17 +232,32 @@
          wasd-controls: W A S D or the arrow keys to walk
                         (fly: false = you can't walk up into the air).
          stay-in-room:  stops the player walking through the walls.
+         Walking starts switched off (enabled: false): START turns it on.
          ============================================================ -->
     <a-entity id="player" camera
       position="0 1.6 1.8"
       look-controls="pointerLockEnabled: false"
-      wasd-controls="acceleration: 30; fly: false"
+      wasd-controls="acceleration: 30; fly: false; enabled: false"
       stay-in-room></a-entity>
+
+
+    <!-- ============================================================
+         POP-UP PANEL: one panel reused for the welcome screen, the
+         puzzles, feedback, keypad, win and lose screens.
+         class="ui" makes it clickable. It is hidden until needed.
+         ============================================================ -->
+    <a-plane id="popup" class="ui" width="1.6" height="1.2" visible="false"></a-plane>
 
   </a-scene>
 
-  <!-- Draws the pictures on the wall screen, keypad, sticky note,
-       "Update available" bubble and floor. -->
+  <!-- Our game code. The order matters: each file uses the ones above it.
+       ui.js     draws the panels, pop-ups and HUD
+       sound.js  music and sound effects
+       puzzles.js the 5 puzzles
+       game.js   the game state, timer, win and lose (starts everything) -->
   <script src="js/ui.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/puzzles.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>
