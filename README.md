@@ -3,7 +3,7 @@
 A cybersecurity escape room in virtual reality, built with A-Frame, HTML and JavaScript.
 Rital Batwa, Grade 11C, Dar Al Fikr Schools: VR Individual Project 2026–2027.
 
-**▶ Play it here:** _link added after publishing to GitHub Pages_
+**▶ Play it here:** https://rbatwa.github.io/zero-day-escape/
 
 ## The idea
 You wake up in your bedroom at night. A hacker has taken over! Fix 5 everyday
